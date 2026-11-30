@@ -47,5 +47,8 @@ A private ledger for Mark and Shelley: hours Mark works at MA Group, with live e
 - **Tax:** 2026 to 2027 rates for England. Codes ending Week1/Month1, W1/M1 or X are worked month by month; other codes use the year so far when the payslip's year-to-date figures are filled in, otherwise month by month. BR, D0, D1, NT, 0T and K codes are read.
 - **First sign-in:** an empty database opens the Set up sheet, which takes a set-up code (base64 JSON of the settings and any hours) given to Mark privately, or Settings can be filled in by hand.
 
+## Yearly check
+- A scheduled task ("Hours and Pay: April rates check", 2 April each year, 10:17 UK time, Mark, 30 November 2026) checks the new tax year's income tax, National Insurance and SSP rates against GOV.UK, extends `BANK_HOLIDAYS`, updates the code and figures, runs both test suites, pushes and reports to Mark.
+
 ## Open
 - Tried on Mark's iPhone (27 November 2026): press and hold to move sections works. Typed times, the time wheel and the Duo's folded and unfolded screens are still to be confirmed there.
