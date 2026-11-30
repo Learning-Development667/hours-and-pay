@@ -19,7 +19,7 @@ function makeDb(fs){
 }
 
 /* Bump APP_VERSION and version.json together on every change to the app. */
-const APP_VERSION=40, APP_DATE='1 December 2026';
+const APP_VERSION=41, APP_DATE='1 December 2026';
 
 (function(){
   const $=id=>document.getElementById(id);
@@ -96,7 +96,7 @@ const APP_VERSION=40, APP_DATE='1 December 2026';
     $('hero-eyebrow').textContent=isCur?'Take-home for '+payOn+', so far':isFut?'Take-home for '+payOn+' '+cyc.pay.slice(0,4)+', estimated':cyc.pay<today?'Take-home paid '+payOn:'Take-home for '+payOn;
     $('hero-amount').textContent=money(V.net);
     $('hero-sub').textContent=isFut&&ready?'An estimate: '+fmtH(V.mins)+(cyc.planAhead?', from your planned hours and '+(S.cfg.target||0)+' hours a week on other days':' at '+(S.cfg.target||0)+' hours a week')+(cyc.holBooked?', with '+cyc.holBooked+' holiday day'+(cyc.holBooked===1?'':'s'):'')+'. Paid around '+dLong(workingDayOnOrBefore(cyc.pay))+'.':!ready?'Loading your hours.':
-      (cyc.mins?fmtH(cyc.mins)+' at '+money(L.rate)+' an hour. ':'No hours logged yet. ')+(cyc.sspDays?'Sick pay for '+cyc.sspDays+(cyc.sspDays===1?' day. ':' days. '):'')+(cyc.holDays?'Holiday pay for '+cyc.holDays+(cyc.holDays===1?' day. ':' days. '):'')+'Paid around '+dLong(workingDayOnOrBefore(cyc.pay))+'.';
+      (cyc.mins?fmtH(cyc.mins)+' at '+money(L.rate)+' an hour. ':'No hours logged yet. ')+(cyc.sspDays?'Sick pay for '+cyc.sspDays+(cyc.sspDays===1?' day. ':' days. '):'')+(cyc.holDays?'Holiday and bank holiday pay for '+cyc.holDays+(cyc.holDays===1?' day. ':' days. '):'')+'Paid around '+dLong(workingDayOnOrBefore(cyc.pay))+'.';
     let split=(V.ssp>0||V.holPay>0?stat('Hours',money(V.hoursPay))+(V.ssp>0?stat('Sick pay',money(V.ssp)):'')+(V.holPay>0?stat('Holiday pay',money(V.holPay)):''):'')+stat('Before tax',money(V.gross))+
       (V.tax<0?stat('Tax refund',money(-V.tax)):stat('Income tax',money(V.tax)))+
       stat('National Insurance',money(V.ni));
@@ -248,8 +248,9 @@ const APP_VERSION=40, APP_DATE='1 December 2026';
       let wMins=0, wGross=0, wEst=0, anyPast=false, anyFuture=false;
       for(let d=from;d<=to;d=addDays(d,1)){
         const x=dm.get(d), mins=x?x.mins:0, hol=!!(x&&x.holiday), sick=!mins&&L.sspSet.has(d), pl=!mins&&!hol?planOf.get(d):null, wd=weekday(d)>=1&&weekday(d)<=5;
-        if(d<=today){anyPast=true;wMins+=mins;wGross+=mins/60*L.rate+(sick?sspD:0)+(hol?dRate:0)}
-        else{anyFuture=true;if(mins){wMins+=mins;wGross+=mins/60*L.rate}else if(hol)wEst+=dRate;else if(pl)wEst+=pl.mins/60*L.rate;else if(wd&&BANK_HOLIDAYS.indexOf(d)<0)wEst+=aimDay/60*L.rate}
+        const paidOff=hol||!mins&&L.holSet.has(d);
+        if(d<=today){anyPast=true;wMins+=mins;wGross+=mins/60*L.rate+(sick?sspD:0)+(paidOff?dRate:0)}
+        else{anyFuture=true;if(mins){wMins+=mins;wGross+=mins/60*L.rate}else if(paidOff)wEst+=dRate;else if(pl)wEst+=pl.mins/60*L.rate;else if(wd&&BANK_HOLIDAYS.indexOf(d)<0)wEst+=aimDay/60*L.rate}
       }
       for(let k=0;k<5;k++){
         const d=addDays(mon,k);
@@ -259,7 +260,7 @@ const APP_VERSION=40, APP_DATE='1 December 2026';
         firstShown=false;
         const bh=!mins&&!hol&&!pl&&BANK_HOLIDAYS.indexOf(d)>=0, off=!mins&&!hol&&!sick&&!pl&&!bh&&d<today;
         const cls='cal-day'+(bh?' bh':'')+(hol?' hol':'')+(mins?' has':'')+(pl?' plan':'')+(sick&&!pl?' ssp':'')+(off?' off':'')+(d===today?' today':'')+(d>today?' future':'');
-        const label=dFull(d)+(d===today?', today':'')+(hol?', holiday':mins?', '+fmtH(mins)+' worked':bh?', bank holiday':pl?', '+fmtH(pl.mins)+' planned'+(d<today?', not yet confirmed':''):sick?', sick pay':off?', not worked':', no hours yet');
+        const label=dFull(d)+(d===today?', today':'')+(hol?', holiday':mins?', '+fmtH(mins)+' worked':bh?', bank holiday, paid at your day rate':pl?', '+fmtH(pl.mins)+' planned'+(d<today?', not yet confirmed':''):sick?', sick pay':off?', not worked':', no hours yet');
         cal+='<button type="button" class="'+cls+'" data-day="'+d+'" aria-label="'+esc(label)+'"><small>'+(mlab?esc(monShort(d)):'')+'</small><span class="cd-n">'+p.d+'</span><span class="cd-h'+(pl?' planl':sick?' sick':'')+(hol?' holl':'')+(bh?' bhl':'')+'">'+(hol?'Hol':mins?esc(fmtCompact(mins)):pl?esc(fmtCompact(pl.mins)):bh?'BH':sick?'SSP':'')+'</span></button>';
       }
       const net=wGross*ratio, est=(wGross+wEst)*ratio, future=!anyPast;

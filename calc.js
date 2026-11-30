@@ -100,6 +100,9 @@ function buildLedger(entries,cfg,today,plans,ahead){
     byCycle.set(k,(byCycle.get(k)||0)+e.mins);
     if(k<first)first=k; if(k>last)last=k;
   }
+  /* Bank holidays are paid days off on Mark's full-time contract (Mark, 1 December 2026): a weekday bank holiday
+     with no hours worked pays a full day, like a holiday. It does not come off the holiday balance. */
+  for(const d of BANK_HOLIDAYS){const wd=weekday(d);if(wd>=1&&wd<=5&&!worked.has(d))holSet.add(d)}
   if(ahead>0){let c=cycleOf(cur.start);for(let i=0;i<ahead;i++)c=cycleOf(addDays(c.end,1));if(c.start>last)last=c.start}
   let anchor=null;
   if(isYmd(cfg.ytdDate)&&cfg.ytdTaxable>=0&&cfg.ytdTax>=0&&cfg.ytdTaxable!==null&&cfg.ytdTax!==null)
