@@ -19,7 +19,7 @@ function makeDb(fs){
 }
 
 /* Bump APP_VERSION and version.json together on every change to the app. */
-const APP_VERSION=38, APP_DATE='30 November 2026';
+const APP_VERSION=39, APP_DATE='30 November 2026';
 
 (function(){
   const $=id=>document.getElementById(id);
@@ -65,12 +65,14 @@ const APP_VERSION=38, APP_DATE='30 November 2026';
 
   /* ---------- render ---------- */
   function stat(label,value){return '<div><dt>'+esc(label)+'</dt><dd class="num">'+esc(value)+'</dd></div>'}
+  /* Cycles after the current one that the arrow can open, for planning: three years. */
+  const AHEAD=36;
   function render(){
-    const today=todayYmd(), L=buildLedger(S.entries,S.cfg,today,S.plans);
+    const today=todayYmd(), L=buildLedger(S.entries,S.cfg,today,S.plans,AHEAD);
     S.ledger=L;
     let cyc=L.cycles.find(c=>c.start===S.view);
     if(!cyc){S.view=L.current.start;cyc=L.cycles.find(c=>c.start===S.view)}
-    const idx=L.cycles.indexOf(cyc), isCur=cyc.start===L.current.start;
+    const idx=L.cycles.indexOf(cyc), isCur=cyc.start===L.current.start, isFut=!!cyc.future, V=isFut&&cyc.projected?cyc.projected:cyc, past=L.cycles.filter(c=>!c.future);
     const ready=S.status==='ready'||S.got.hours;
 
     $('cycle-name').textContent=dShort(cyc.start)+' to '+dYear(cyc.end);
@@ -91,14 +93,14 @@ const APP_VERSION=38, APP_DATE='30 November 2026';
 
     /* pay card */
     const payOn=fmtDate(workingDayOnOrBefore(cyc.pay),{day:'numeric',month:'long'});
-    $('hero-eyebrow').textContent=isCur?'Take-home for '+payOn+', so far':cyc.pay<today?'Take-home paid '+payOn:'Take-home for '+payOn;
-    $('hero-amount').textContent=money(cyc.net);
-    $('hero-sub').textContent=!ready?'Loading your hours.':
+    $('hero-eyebrow').textContent=isCur?'Take-home for '+payOn+', so far':isFut?'Take-home for '+payOn+' '+cyc.pay.slice(0,4)+', estimated':cyc.pay<today?'Take-home paid '+payOn:'Take-home for '+payOn;
+    $('hero-amount').textContent=money(V.net);
+    $('hero-sub').textContent=isFut&&ready?'An estimate: '+fmtH(V.mins)+(cyc.planAhead?', from your planned hours and '+(S.cfg.target||0)+' hours a week on other days':' at '+(S.cfg.target||0)+' hours a week')+(cyc.holBooked?', with '+cyc.holBooked+' holiday day'+(cyc.holBooked===1?'':'s'):'')+'. Paid around '+dLong(workingDayOnOrBefore(cyc.pay))+'.':!ready?'Loading your hours.':
       (cyc.mins?fmtH(cyc.mins)+' at '+money(L.rate)+' an hour. ':'No hours logged yet. ')+(cyc.sspDays?'Sick pay for '+cyc.sspDays+(cyc.sspDays===1?' day. ':' days. '):'')+(cyc.holDays?'Holiday pay for '+cyc.holDays+(cyc.holDays===1?' day. ':' days. '):'')+'Paid around '+dLong(workingDayOnOrBefore(cyc.pay))+'.';
-    let split=(cyc.ssp>0||cyc.holPay>0?stat('Hours',money(cyc.hoursPay))+(cyc.ssp>0?stat('Sick pay',money(cyc.ssp)):'')+(cyc.holPay>0?stat('Holiday pay',money(cyc.holPay)):''):'')+stat('Before tax',money(cyc.gross))+
-      (cyc.tax<0?stat('Tax refund',money(-cyc.tax)):stat('Income tax',money(cyc.tax)))+
-      stat('National Insurance',money(cyc.ni));
-    if(cyc.pens>0)split+=stat('Workplace pension',money(cyc.pens));
+    let split=(V.ssp>0||V.holPay>0?stat('Hours',money(V.hoursPay))+(V.ssp>0?stat('Sick pay',money(V.ssp)):'')+(V.holPay>0?stat('Holiday pay',money(V.holPay)):''):'')+stat('Before tax',money(V.gross))+
+      (V.tax<0?stat('Tax refund',money(-V.tax)):stat('Income tax',money(V.tax)))+
+      stat('National Insurance',money(V.ni));
+    if(V.pens>0)split+=stat('Workplace pension',money(V.pens));
     $('split').innerHTML=split;
     const mc=parseCode(S.cfg.maTaxCode), taxFree=mc&&mc.kind==='allow'?Math.max(0,mc.allowance/12):0, th=[];
     if(isCur&&L.rate>0&&cyc.gross<TAX.niLower)th.push('National Insurance starts once this cycle\u2019s pay passes '+money(TAX.niLower)+' ('+money(TAX.niLower-cyc.gross)+' to go)');
@@ -310,12 +312,12 @@ const APP_VERSION=38, APP_DATE='30 November 2026';
 
     /* running totals */
     const sum=rows=>rows.reduce((a,r)=>({mins:a.mins+r.mins,gross:a.gross+r.gross,net:a.net+r.net,total:a.total+r.total}),{mins:0,gross:0,net:0,total:0});
-    const tyNow=taxYearOf(L.current.pay), tyRows=L.cycles.filter(c=>c.ty===tyNow), ty=sum(tyRows), all=sum(L.cycles);
+    const tyNow=taxYearOf(L.current.pay), tyRows=past.filter(c=>c.ty===tyNow), ty=sum(tyRows), all=sum(past);
     $('ty-label').textContent='Tax year '+tyNow+' to '+(tyNow+1)+', as tracked here';
     $('totals-note').textContent='from '+dYear(L.cycles[0].start);
     const trio=t=>stat('Hours',fmtH(t.mins))+stat('Before tax',money(t.gross))+stat('Take-home',money(t.net));
     $('ty-stats').innerHTML=trio(ty); $('all-stats').innerHTML=trio(all);
-    $('hist').innerHTML=L.cycles.slice().reverse().map(c=>
+    $('hist').innerHTML=past.slice().reverse().map(c=>
       '<tr><td><button type="button" data-view="'+c.start+'">'+esc(dShort(c.start)+' to '+dShort(c.end))+'</button></td><td class="num">'+esc(fmtH(c.mins))+'</td><td class="num">'+esc(money(c.net))+'</td><td class="num">'+esc(money(c.total))+'</td></tr>').join('');
     $('hist-foot').innerHTML='<tr><td>All cycles</td><td class="num">'+esc(fmtH(all.mins))+'</td><td class="num">'+esc(money(all.net))+'</td><td class="num">'+esc(money(all.total))+'</td></tr>';
 

@@ -88,7 +88,8 @@ function pensionNet(cfg){
 }
 function countWeekday(start,end,wd){let n=0;for(let d=start;d<=end;d=addDays(d,1))if(weekday(d)===wd)n++;return n}
 
-function buildLedger(entries,cfg,today,plans){
+/* `ahead`: how many cycles after the current one to include, for planning (rows marked future, with an estimate). */
+function buildLedger(entries,cfg,today,plans,ahead){
   const rate=hourlyRate(cfg), code=parseCode(cfg.maTaxCode), cur=cycleOf(today);
   const byCycle=new Map(), worked=new Set(), holSet=new Set(); let first=cur.start,last=cur.start;
   if(cfg.sspDaily>0&&isYmd(cfg.sspFrom)&&cfg.sspFrom<=today){const k=cycleOf(cfg.sspFrom).start;if(k<first)first=k}
@@ -99,6 +100,7 @@ function buildLedger(entries,cfg,today,plans){
     byCycle.set(k,(byCycle.get(k)||0)+e.mins);
     if(k<first)first=k; if(k>last)last=k;
   }
+  if(ahead>0){let c=cycleOf(cur.start);for(let i=0;i<ahead;i++)c=cycleOf(addDays(c.end,1));if(c.start>last)last=c.start}
   let anchor=null;
   if(isYmd(cfg.ytdDate)&&cfg.ytdTaxable>=0&&cfg.ytdTax>=0&&cfg.ytdTaxable!==null&&cfg.ytdTax!==null)
     anchor={payDate:cfg.ytdDate,cum:cfg.ytdTaxable,paid:cfg.ytdTax,ty:taxYearOf(cfg.ytdDate),m:taxMonthOf(cfg.ytdDate)};
@@ -131,6 +133,13 @@ function buildLedger(entries,cfg,today,plans){
       for(const p of plans||[])if(p.date>today&&p.date<=c.end&&!holSet.has(p.date)){planMins+=p.mins;planDays++}
       row.planAhead=planMins;
       row.projected=payFor(Math.round(mins+planMins+target*60/7*Math.max(0,left-holAhead-planDays)),rate,cfg,code,base,m,ssp,round2(holAll*dr));
+    }
+    if(c.start>cur.start){
+      /* A cycle still to come: planned hours where planned, holiday where booked, the weekly aim on other days. */
+      const days=daysBetween(c.start,c.end)+1; let planMins=0, planDays=0;
+      for(const p of plans||[])if(p.date>=c.start&&p.date<=c.end&&!holSet.has(p.date)){planMins+=p.mins;planDays++}
+      row.future=true; row.planAhead=planMins; row.daysLeft=days;
+      row.projected=payFor(Math.round(mins+planMins+target*60/7*Math.max(0,days-holAll-planDays)),rate,cfg,code,base,m,0,round2(holAll*dr));
     }
     if(base){chain.cum=pay.cumAfter;chain.paid=pay.paidAfter}
     row.pension=pn.net; row.pensionActual=pn.actual;
@@ -224,7 +233,9 @@ function normTime(t){const v=String(t||'').trim();let m=/^(\d{1,2})[:.\s]?(\d{2}
 function shiftMins(shifts){return (shifts||[]).reduce((a,s)=>{const x=timeMins(s.start),y=timeMins(s.end);return a+(x!==null&&y!==null&&y>x?y-x:0)},0)}
 
 /* A pay date that lands on a weekend or an England bank holiday is paid on the working day before. */
-var BANK_HOLIDAYS=['2026-12-25','2026-12-28','2027-01-01','2027-03-26','2027-03-29','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28'];
+var BANK_HOLIDAYS=['2026-12-25','2026-12-28','2027-01-01','2027-03-26','2027-03-29','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28',
+  '2028-01-03','2028-04-14','2028-04-17','2028-05-01','2028-05-29','2028-08-28','2028-12-25','2028-12-26',
+  '2029-01-01','2029-03-30','2029-04-02','2029-05-07','2029-05-28','2029-08-27','2029-12-25','2029-12-26'];
 function workingDayOnOrBefore(s){let d=s;while(weekday(d)===0||weekday(d)===6||BANK_HOLIDAYS.indexOf(d)>=0)d=addDays(d,-1);return d}
 
 /* ---- The tax year as a whole: forecast income against the bands, tax due against tax being taken ---- */
@@ -286,7 +297,7 @@ function landingPay(cfg,cyc,L){
   const prev=cycleOf(addDays(cyc.start,-1)), date=workingDayOnOrBefore(prev.pay), ym=prev.pay.slice(0,7);
   const paid=cfg.netPaid&&typeof cfg.netPaid==='object'&&Number(cfg.netPaid[ym])>=0&&cfg.netPaid[ym]!==null&&cfg.netPaid[ym]!==''?Number(cfg.netPaid[ym]):null;
   const row=L.cycles.find(r=>r.start===prev.start);
-  const est=row?(row.start===L.current.start&&row.projected?row.projected.net:row.net):0;
+  const est=row?(row.start>=L.current.start&&row.projected?row.projected.net:row.net):0;
   return {date:date,amount:round2(paid!==null?paid:est),actual:paid!==null,known:paid!==null||!!row,from:prev.start,to:prev.end};
 }
 /* ---- Running total through a cycle, as money lands in the account: starts at minus the monthly outgoings,
