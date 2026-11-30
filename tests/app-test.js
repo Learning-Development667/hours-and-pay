@@ -68,12 +68,5 @@ const {srv,stubs,pack,code,root}=require('./harness');
     await step('sign out returns to sign-in',async()=>{await p.click('#btn-settings');await p.click('#btn-signout');await p.clock.runFor(200);await p.waitForSelector('#view-signin:not([hidden])',{timeout:3000})});
     await ctx.close();
   }
-  // icons
-  const ctx=await b.newContext({deviceScaleFactor:1});const p=await ctx.newPage();
-  for(const s of [512,192,180]){
-    await p.setViewportSize({width:s,height:s});
-    await p.setContent(`<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${s}" height="${s}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16293F"/><stop offset="1" stop-color="#0A1420"/></linearGradient></defs><rect width="512" height="512" fill="url(#g)"/><circle cx="256" cy="256" r="150" fill="none" stroke="#2B3F58" stroke-width="40"/><circle cx="256" cy="256" r="150" fill="none" stroke="#DDC07A" stroke-width="40" stroke-linecap="round" stroke-dasharray="660 942.5" transform="rotate(-90 256 256)"/><circle cx="256" cy="256" r="26" fill="#DDC07A"/></svg></body>`);
-    await p.screenshot({path:path.join(root,'icon-'+s+'.png')});
-  }
   await b.close(); srv.close();
 })();

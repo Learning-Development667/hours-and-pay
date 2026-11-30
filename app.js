@@ -19,7 +19,7 @@ function makeDb(fs){
 }
 
 /* Bump APP_VERSION and version.json together on every change to the app. */
-const APP_VERSION=37, APP_DATE='27 November 2026';
+const APP_VERSION=38, APP_DATE='30 November 2026';
 
 (function(){
   const $=id=>document.getElementById(id);

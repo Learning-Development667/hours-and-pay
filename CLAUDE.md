@@ -29,7 +29,7 @@ A private ledger for Mark and Shelley: hours Mark works at MA Group, with live e
 
 ## Shape
 - Plain HTML, CSS and JS, no build step. Firebase JS SDK v10 modular from gstatic (Auth email and password, Firestore). Fonts from Google Fonts. The Content Security Policy is in `index.html`.
-- `index.html` (sign-in, the ledger, the Change hours, Settings and Set up sheets), `styles.css` (tokens at the top), `calc.js` (dates, pay cycles, tax and NI, the ledger; pure functions), `app.js` (sign-in, rendering, saving), `config.js`, `manifest.json` and the icons.
+- `index.html` (sign-in, the ledger, the Change hours, Settings and Set up sheets), `styles.css` (tokens at the top), `calc.js` (dates, pay cycles, tax and NI, the ledger; pure functions), `app.js` (sign-in, rendering, saving), `config.js`, `manifest.json` and the icons (a gold £ inside a clock face on deep navy, drawn by `node tools/make-icons.js`; Mark, 30 November 2026). The icon addresses carry `?i=2`; bump it when the pictures change.
 - **Hosting:** GitHub Pages from `main`, root, at https://learning-development667.github.io/hours-and-pay/ (the repository is public; see the figures rule above).
 - **Firebase project:** Wage Tracker (`wage-tracker-69401`), Spark plan, Firestore in europe-west2 (London). Sign-up is switched off; the two users were added by hand.
 - **Data:** `config/main` (salary, contracted hours, weekly aim, tax codes, monthly outgoings, payslip year-to-date figures, pension and the day of the month it is paid (`mpDay`), PIP and its weekday) and `hours/{YYYY-MM-DD}` (one document per day: `date`, `mins`, `holiday`, `shifts` [{`start`,`end`} as HH:MM], `note`, `at`). Older documents with random ids and no shifts are still read and are replaced when that day is saved.
