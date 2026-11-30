@@ -420,3 +420,5 @@ body.reordering .panel:not(.lifted){animation:jiggle .28s ease-in-out infinite a
 .cal-day.bh{background:var(--bh-bg);border-color:var(--bh-line)}
 .cd-h.bhl{color:var(--bh-fg);font-size:11px;letter-spacing:.04em}
 .cal-key .k-bh{background:var(--bh-bg);border-color:var(--bh-line)}
+.cal-dow .dow-wk{white-space:nowrap}
+@media (max-width:380px){.cal-dow .dow-wk{font-size:11px;letter-spacing:-.01em}}
