@@ -19,7 +19,7 @@ function makeDb(fs){
 }
 
 /* Bump APP_VERSION and version.json together on every change to the app. */
-const APP_VERSION=41, APP_DATE='1 December 2026';
+const APP_VERSION=42, APP_DATE='1 December 2026';
 
 (function(){
   const $=id=>document.getElementById(id);
@@ -250,7 +250,7 @@ const APP_VERSION=41, APP_DATE='1 December 2026';
         const x=dm.get(d), mins=x?x.mins:0, hol=!!(x&&x.holiday), sick=!mins&&L.sspSet.has(d), pl=!mins&&!hol?planOf.get(d):null, wd=weekday(d)>=1&&weekday(d)<=5;
         const paidOff=hol||!mins&&L.holSet.has(d);
         if(d<=today){anyPast=true;wMins+=mins;wGross+=mins/60*L.rate+(sick?sspD:0)+(paidOff?dRate:0)}
-        else{anyFuture=true;if(mins){wMins+=mins;wGross+=mins/60*L.rate}else if(paidOff)wEst+=dRate;else if(pl)wEst+=pl.mins/60*L.rate;else if(wd&&BANK_HOLIDAYS.indexOf(d)<0)wEst+=aimDay/60*L.rate}
+        else{anyFuture=true;if(mins){wMins+=mins;wGross+=mins/60*L.rate}else if(paidOff)wEst+=dRate;else if(pl)wEst+=pl.mins/60*L.rate;else if(wd&&!L.holSet.has(d))wEst+=aimDay/60*L.rate}
       }
       for(let k=0;k<5;k++){
         const d=addDays(mon,k);
@@ -268,7 +268,8 @@ const APP_VERSION=41, APP_DATE='1 December 2026';
       const sumLabel='Week of '+dShort(from)+': '+(future?'about '+money(est)+' take-home if you keep to plan':money(net)+' take-home, '+fmtH(wMins)+' worked'+(anyFuture&&wEst>0?', about '+money(est)+' by the end of the week':''));
       cal+='<div class="cal-sumcell'+(future?' est':'')+'" role="note" aria-label="'+esc(sumLabel)+'"><span class="cs-m num">'+esc((future?'\u2248':'')+moneyShort(future?est:net))+'</span><span class="cs-h num">'+esc(future?'est.':(fmtCompact(wMins)||'0h'))+'</span></div>';
     }
-    cal+='<div class="cal-total"><span>Total so far</span></div><div class="cal-sumcell tot" role="note" aria-label="'+esc('Total so far: '+money(totNet)+' take-home, '+fmtH(totMins)+' worked. About '+money(totEst)+' by '+dShort(cyc.end)+'.')+'"><span class="cs-m num">'+esc(moneyShort(totNet))+'</span><span class="cs-h num">'+esc(fmtCompact(totMins)||'0h')+'</span></div>';
+    cal+=isFut?'<div class="cal-total"><span>Estimated total</span></div><div class="cal-sumcell tot est" role="note" aria-label="'+esc('Estimated total for this cycle: about '+money(totEst)+' take-home.')+'"><span class="cs-m num">'+esc('\u2248'+moneyShort(totEst))+'</span><span class="cs-h num">est.</span></div>'
+      :'<div class="cal-total"><span>Total so far</span></div><div class="cal-sumcell tot" role="note" aria-label="'+esc('Total so far: '+money(totNet)+' take-home, '+fmtH(totMins)+' worked. About '+money(totEst)+' by '+dShort(cyc.end)+'.')+'"><span class="cs-m num">'+esc(moneyShort(totNet))+'</span><span class="cs-h num">'+esc(fmtCompact(totMins)||'0h')+'</span></div>';
     $('cal').innerHTML=cal;
     /* hours that cover next month's outgoings */
     const CV=hoursCover(S.cfg,L,cyc,today,loanPlan(S.cfg,L,today,S.entries)), cvEl=$('cover');

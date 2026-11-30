@@ -88,6 +88,13 @@ function pensionNet(cfg){
 }
 function countWeekday(start,end,wd){let n=0;for(let d=start;d<=end;d=addDays(d,1))if(weekday(d)===wd)n++;return n}
 
+/* Days the weekly aim is worked on: Monday to Friday (Mark never works weekends), not holiday or bank holiday
+   (both in holSet) and not a day with planned hours. The aim is spread evenly over them: aim / 5 a day. */
+function aimDays(from,to,holSet,plans){
+  const planned=new Set((plans||[]).map(p=>p.date)); let n=0;
+  for(let d=from;d<=to;d=addDays(d,1)){const wd=weekday(d);if(wd>=1&&wd<=5&&!holSet.has(d)&&!planned.has(d))n++}
+  return n;
+}
 /* `ahead`: how many cycles after the current one to include, for planning (rows marked future, with an estimate). */
 function buildLedger(entries,cfg,today,plans,ahead){
   const rate=hourlyRate(cfg), code=parseCode(cfg.maTaxCode), cur=cycleOf(today);
@@ -135,14 +142,14 @@ function buildLedger(entries,cfg,today,plans,ahead){
       let planMins=0, planDays=0;
       for(const p of plans||[])if(p.date>today&&p.date<=c.end&&!holSet.has(p.date)){planMins+=p.mins;planDays++}
       row.planAhead=planMins;
-      row.projected=payFor(Math.round(mins+planMins+target*60/7*Math.max(0,left-holAhead-planDays)),rate,cfg,code,base,m,ssp,round2(holAll*dr));
+      row.projected=payFor(Math.round(mins+planMins+target*60/5*aimDays(addDays(today,1),c.end,holSet,plans)),rate,cfg,code,base,m,ssp,round2(holAll*dr));
     }
     if(c.start>cur.start){
       /* A cycle still to come: planned hours where planned, holiday where booked, the weekly aim on other days. */
       const days=daysBetween(c.start,c.end)+1; let planMins=0, planDays=0;
       for(const p of plans||[])if(p.date>=c.start&&p.date<=c.end&&!holSet.has(p.date)){planMins+=p.mins;planDays++}
       row.future=true; row.planAhead=planMins; row.daysLeft=days;
-      row.projected=payFor(Math.round(mins+planMins+target*60/7*Math.max(0,days-holAll-planDays)),rate,cfg,code,base,m,0,round2(holAll*dr));
+      row.projected=payFor(Math.round(mins+planMins+target*60/5*aimDays(c.start,c.end,holSet,plans)),rate,cfg,code,base,m,0,round2(holAll*dr));
     }
     if(base){chain.cum=pay.cumAfter;chain.paid=pay.paidAfter}
     row.pension=pn.net; row.pensionActual=pn.actual;
@@ -261,7 +268,7 @@ function yearForecast(entries,cfg,today){
   for(let cy=cycleOf(addDays(L.current.end,1));cy.pay<=end;cy=cycleOf(addDays(cy.end,1))){
     if(taxMonthOf(cy.pay)<=fromMonth)continue;
     let hd=0; for(let d=cy.start;d<=cy.end;d=addDays(d,1))if(L.holSet.has(d))hd++;
-    const p=payFor(Math.round(target*60/7*Math.max(0,daysBetween(cy.start,cy.end)+1-hd)),rate,cfg,code,null,taxMonthOf(cy.pay),0,round2(hd*L.dayRate));
+    const p=payFor(Math.round(target*60/5*aimDays(cy.start,cy.end,L.holSet,[])),rate,cfg,code,null,taxMonthOf(cy.pay),0,round2(hd*L.dayRate));
     add(cy.pay,p.gross,Math.max(0,p.tax));
   }
   const mpGross=round2(cfg.mpGross||0), monthly=mpGross/12, mpDay=Math.min(28,Math.max(1,Math.round(Number(cfg.mpDay))||22));
