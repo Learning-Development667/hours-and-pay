@@ -413,3 +413,10 @@ body.reordering .panel:not(.lifted){animation:jiggle .28s ease-in-out infinite a
 @media (prefers-reduced-motion: reduce){body.reordering .panel:not(.lifted){animation:none}}
 .move-hint{text-align:center;margin-top:-6px}
 @media (prefers-reduced-motion: reduce){.ptog svg{transition:none}}
+/* 1 December 2026: bank holidays on the calendar */
+:root{--bh-bg:rgba(214,206,236,.10);--bh-line:rgba(214,206,236,.5);--bh-fg:#D9D2EC}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bh-bg:rgba(70,80,110,.07);--bh-line:#A8AFBF;--bh-fg:#4A5268}}
+:root[data-theme="light"]{--bh-bg:rgba(70,80,110,.07);--bh-line:#A8AFBF;--bh-fg:#4A5268}
+.cal-day.bh{background:var(--bh-bg);border-color:var(--bh-line)}
+.cd-h.bhl{color:var(--bh-fg);font-size:11px;letter-spacing:.04em}
+.cal-key .k-bh{background:var(--bh-bg);border-color:var(--bh-line)}
