@@ -155,7 +155,8 @@ function buildLedger(entries,cfg,today,plans,ahead){
     row.pension=pn.net; row.pensionActual=pn.actual;
     row.pipCount=countWeekday(c.start,c.end,cfg.pipDay==null?2:cfg.pipDay);
     row.pip=round2(row.pipCount*(cfg.pipWeekly||0));
-    row.total=round2(row.net+row.pension+row.pip);
+    row.others=otherIncomeIn(cfg,c.start,c.end); row.other=round2(row.others.reduce((t,o)=>t+o.amount,0));
+    row.total=round2(row.net+row.pension+row.pip+row.other);
     cycles.push(row);
   }
   return {cycles:cycles,current:cur,rate:rate,codeOk:!!code,stale:stale,worked:worked,sspSet:sspSet,holSet:holSet,dayRate:dr};
@@ -294,13 +295,14 @@ function hoursCover(cfg,L,cyc,today,loanPlanned){
   const outs0=(Array.isArray(cfg.outgoings)?cfg.outgoings:[]).reduce((t,o)=>t+(Number(o&&o.amount)>0?Number(o.amount):0),0);
   const lo=loanOutIn(loanPlanned,next), outs=round2(outs0+(lo?lo.amount:0));
   const pip=round2(countWeekday(next.start,next.end,cfg.pipDay==null?2:cfg.pipDay)*(cfg.pipWeekly||0)), pen=pensionNet(cfg).net;
-  const needNet=round2(Math.max(0,outs-pen-pip));
+  const oth=round2(otherIncomeIn(cfg,next.start,next.end).reduce((t,o)=>t+o.amount,0));
+  const needNet=round2(Math.max(0,outs-pen-pip-oth));
   const row=L.cycles.find(r=>r.start===cyc.start), ssp=row?row.ssp:0, hol=row?row.holPay:0, worked=row?row.mins:0;
   const net=m=>payFor(m,rate,cfg,code,null,1,ssp,hol).net;
   let needMins=0; if(net(0)<needNet){needMins=null;for(let m=15;m<=300*60;m+=15)if(net(m)>=needNet){needMins=m;break}}
   const days=daysBetween(cyc.start,cyc.end)+1, gone=today<cyc.start?0:today>cyc.end?days:daysBetween(cyc.start,today)+1;
   const covered=needMins!==null&&worked>=needMins, onPace=needMins!==null&&(covered||worked>=needMins*gone/days);
-  return {next:next,outs:outs,loan:lo?lo.amount:0,pen:pen,pip:pip,needNet:needNet,needMins:needMins,worked:worked,covered:covered,onPace:onPace,
+  return {next:next,outs:outs,loan:lo?lo.amount:0,pen:pen,pip:pip,oth:oth,needNet:needNet,needMins:needMins,worked:worked,covered:covered,onPace:onPace,
     leftOver:covered?round2(net(worked)-needNet):0,perHour:round2(net(Math.max(worked,needMins||0)+60)-net(Math.max(worked,needMins||0))),aimMins:Math.round((cfg.target||0)*60/7*days),past:cyc.end<today};
 }
 function landingPay(cfg,cyc,L){
@@ -312,22 +314,42 @@ function landingPay(cfg,cyc,L){
 }
 /* ---- Running total through a cycle, as money lands in the account: starts at minus the monthly outgoings,
    then adds the MA Group pay on its pay day, the pension on its pay day and PIP on its weekday ---- */
+/* Other money in (config/main.incomes: {name, amount, day 1 to 28, from, until}; Mark, 1 December 2026): regular
+   monthly payments that are not taxed here, such as a family member's standing order. One due on a weekend or a
+   bank holiday lands on the next working day. `until` is the date of the last payment, `from` the first. */
+function workingDayOnOrAfter(s){let d=s;while(weekday(d)===0||weekday(d)===6||BANK_HOLIDAYS.indexOf(d)>=0)d=addDays(d,1);return d}
+function cleanIncomes(cfg){return (Array.isArray(cfg.incomes)?cfg.incomes:[]).filter(i=>i&&typeof i.name==='string'&&i.name.trim()&&Number(i.amount)>0&&Number(i.day)>=1&&Number(i.day)<=28)}
+function otherIncomeIn(cfg,from,to){
+  const out=[];
+  for(const i of cleanIncomes(cfg)){
+    const a=parts(from); let y=a.y, m=a.m-1;
+    for(let k=0;k<40;k++,m++){
+      const due=ymd(y,m,Number(i.day)); if(due>to)break;
+      if(isYmd(i.from)&&due<i.from)continue; if(isYmd(i.until)&&due>i.until)continue;
+      const date=workingDayOnOrAfter(due);
+      if(date>=from&&date<=to)out.push({name:i.name.trim(),amount:round2(Number(i.amount)),date:date,due:due,last:isYmd(i.until)&&ymd(parts(due).y,parts(due).m+1,Number(i.day))>i.until});
+    }
+  }
+  return out.sort((x,y)=>x.date<y.date?-1:1);
+}
 function runningTotal(entries,cfg,today,cyc,L){
   const outs=(Array.isArray(cfg.outgoings)?cfg.outgoings:[]).reduce((t,o)=>t+(Number(o&&o.amount)>0?Number(o.amount):0),0);
   const land=landingPay(cfg,cyc,L);
   const mpDay=Math.min(28,Math.max(1,Math.round(Number(cfg.mpDay))||22)), pipWd=cfg.pipDay==null?2:cfg.pipDay;
   let pDate=''; for(let d=cyc.start;d<=cyc.end;d=addDays(d,1))if(parts(d).d===mpDay){pDate=workingDayOnOrBefore(d);break}
+  const oth=otherIncomeIn(cfg,cyc.start,cyc.end), othSum=round2(oth.reduce((t,o)=>t+o.amount,0));
   const days=[]; let bal=-outs, cross='', crossed=false, todayBal=null;
   for(let d=cyc.start;d<=cyc.end;d=addDays(d,1)){
     let inc=0;
     if(d===land.date)inc+=land.amount;
     if(d===pDate)inc+=cyc.pension;
     if(weekday(d)===pipWd)inc+=cfg.pipWeekly||0;
+    for(const o of oth)if(o.date===d)inc+=o.amount;
     bal=round2(bal+inc);
     if(!crossed&&bal>=0){crossed=true;cross=d}
     if(d===today)todayBal=bal;
     days.push({d:d,bal:bal,past:d<=today});
   }
   if(todayBal===null)todayBal=today<cyc.start?-outs:bal;
-  return {outs:round2(outs),days:days,today:todayBal,end:bal,cross:cross,start:-round2(outs),land:land,total:round2(land.amount+cyc.pension+cyc.pip)};
+  return {outs:round2(outs),days:days,today:todayBal,end:bal,cross:cross,start:-round2(outs),land:land,total:round2(land.amount+cyc.pension+cyc.pip+othSum)};
 }

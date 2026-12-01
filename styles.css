@@ -422,3 +422,10 @@ body.reordering .panel:not(.lifted){animation:jiggle .28s ease-in-out infinite a
 .cal-key .k-bh{background:var(--bh-bg);border-color:var(--bh-line)}
 .cal-dow .dow-wk{white-space:nowrap}
 @media (max-width:380px){.cal-dow .dow-wk{font-size:11px;letter-spacing:-.01em}}
+/* 1 December 2026: other money in */
+.incs{display:flex;flex-direction:column;gap:14px}
+.inc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 48px;gap:6px 10px;align-items:start;padding-top:10px;border-top:1px solid var(--line)}
+.inc:first-child{border-top:0;padding-top:0}
+.inc .field.wide{grid-column:1/-2}
+.inc .icon-btn{grid-column:3;grid-row:1;margin-top:27px}
+.inc .field:nth-child(4){grid-column:1/-2}

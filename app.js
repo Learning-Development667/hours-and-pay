@@ -19,7 +19,7 @@ function makeDb(fs){
 }
 
 /* Bump APP_VERSION and version.json together on every change to the app. */
-const APP_VERSION=43, APP_DATE='1 December 2026';
+const APP_VERSION=44, APP_DATE='1 December 2026';
 
 (function(){
   const $=id=>document.getElementById(id);
@@ -27,6 +27,7 @@ const APP_VERSION=43, APP_DATE='1 December 2026';
   const money=n=>GBP.format(Math.abs(n)<0.005?0:n);
   const fmtDate=(s,o)=>new Intl.DateTimeFormat('en-GB',Object.assign({timeZone:'UTC'},o)).format(toDate(s));
   const dShort=s=>fmtDate(s,{day:'numeric',month:'short'});
+  const ordinal=n=>n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th');
   const moneyShort=v=>'\u00a3'+Math.round(v).toLocaleString('en-GB');
   const dLong=s=>fmtDate(s,{weekday:'short',day:'numeric',month:'short'});
   const dYear=s=>fmtDate(s,{day:'numeric',month:'short',year:'numeric'});
@@ -140,11 +141,12 @@ const APP_VERSION=43, APP_DATE='1 December 2026';
       if(weekday(d)===pipWd){if(!pipFirst)pipFirst=d;pipLast=d}
     }
     $('h-income').textContent='Money in, '+dShort(cyc.start)+' to '+dShort(cyc.end);
-    const LP=landingPay(S.cfg,cyc,L), cashTotal=round2(LP.amount+cyc.pension+cyc.pip);
+    const LP=landingPay(S.cfg,cyc,L), cashTotal=round2(LP.amount+cyc.pension+cyc.pip+cyc.other);
     $('income').innerHTML=
       '<div class="row"><span class="rl">MA Group pay</span><span class="rv num">'+esc(money(LP.amount))+'</span><span class="rs">'+esc(when(LP.date)+', for hours from '+dShort(LP.from)+' to '+dShort(LP.to)+'. '+(LP.actual?'The amount on your payslip.':LP.known?'Estimate from the hours logged then.':'No hours were logged for those dates.'))+'</span></div>'+
       '<div class="row"><span class="rl">Military pension</span><span class="rv num">'+esc(money(cyc.pension))+'</span><span class="rs">'+esc((pDate?when(pDate)+'. ':'')+(cyc.pensionActual?'The monthly amount you entered':'Estimate after tax on code '+String(S.cfg.mpCode||'').toUpperCase()))+'</span></div>'+
       '<div class="row"><span class="rl">PIP</span><span class="rv num">'+esc(money(cyc.pip))+'</span><span class="rs">'+esc(cyc.pipCount+' '+pipDayName+(cyc.pipCount===1?'':'s')+' at '+money(S.cfg.pipWeekly||0)+(pipFirst?', '+dShort(pipFirst)+(pipLast!==pipFirst?' to '+dShort(pipLast):''):''))+'</span></div>'+
+      cyc.others.map(o=>'<div class="row"><span class="rl">'+esc(o.name)+'</span><span class="rv num">'+esc(money(o.amount))+'</span><span class="rs">'+esc(when(o.date)+(o.date!==o.due?' (due '+dShort(o.due)+', a weekend or bank holiday)':'')+'. '+(o.last?'The last payment.':'Every month on the '+ordinal(parts(o.due).d)+'.'))+'</span></div>').join('')+
       '<div class="row total"><span class="rl">Total this cycle</span><span class="rv num">'+esc(money(cashTotal))+'</span></div>';
 
     /* monthly outgoings against this cycle's income */
@@ -284,7 +286,7 @@ const APP_VERSION=43, APP_DATE='1 December 2026';
       const span=dShort(CV.next.start)+' to '+dShort(CV.next.end);
       const aria=fmtH(w)+' worked. '+(nm===null?'Outgoings cannot be covered by hours alone.':nm===0?'Outgoings are covered without hours.':fmtH(nm)+' covers next month’s outgoings. '+(CV.covered?money(CV.leftOver)+' left over so far.':(CV.onPace?'On track.':'Behind.')+' '+fmtH(nm-w)+' still needed.'));
       let rows='<div class="row"><span class="rl">Outgoings '+esc(span)+'</span><span class="rv num">'+esc(money(CV.outs))+'</span>'+(CV.loan?'<span class="rs">'+esc('The '+money(CV.loan)+' loan repayment included.')+'</span>':'')+'</div>'+
-        '<div class="row"><span class="rl">Covered by pension and PIP</span><span class="rv num">'+esc(money(Math.min(CV.outs,round2(CV.pen+CV.pip))))+'</span><span class="rs">'+esc('Pension '+money(CV.pen)+', PIP '+money(CV.pip)+'.')+'</span></div>'+
+        '<div class="row"><span class="rl">'+(CV.oth?'Covered by pension, PIP and other money in':'Covered by pension and PIP')+'</span><span class="rv num">'+esc(money(Math.min(CV.outs,round2(CV.pen+CV.pip+CV.oth))))+'</span><span class="rs">'+esc('Pension '+money(CV.pen)+', PIP '+money(CV.pip)+(CV.oth?', other money in '+money(CV.oth):'')+'.')+'</span></div>'+
         '<div class="row"><span class="rl"><b>Left for your hours</b></span><span class="rv num"><b>'+esc(money(CV.needNet))+'</b></span><span class="rs">'+esc(nm===null?'More than hours alone can cover.':nm===0?'Nothing: the pension and PIP cover it all.':'Covered at '+fmtH(nm)+' worked.')+'</span></div>'+
         '<div class="row"><span class="rl">Worked '+(CV.past?'':'so far')+'</span><span class="rv num">'+esc(fmtH(w))+'</span></div>';
       if(nm===null)rows+='<div class="row"><span class="rl redt">Outgoings</span><span class="rv num redt">Not covered by hours</span></div>';
@@ -624,6 +626,12 @@ const APP_VERSION=43, APP_DATE='1 December 2026';
       changes.outgoings=merged;
       rows.push('<div class="row"><span class="rl">Monthly outgoings</span><span class="rv num">'+esc(money(merged.reduce((t,o)=>t+o.amount,0)))+'</span><span class="rs">'+esc(merged.map(o=>o.name+' '+money(o.amount)).join(', '))+'</span></div>');
     }
+    if(Array.isArray(u.incomes)){
+      const merged=(Array.isArray(S.cfg.incomes)?S.cfg.incomes:[]).slice();
+      u.incomes.filter(o=>o&&typeof o.name==='string'&&Number(o.amount)>0&&Number(o.day)>=1&&Number(o.day)<=28).slice(0,12).forEach(o=>{const n=Object.assign({name:o.name.slice(0,40),amount:Number(o.amount),day:Math.round(Number(o.day))},isYmd(o.until)?{until:o.until}:{},isYmd(o.from)?{from:o.from}:{});const i=merged.findIndex(x=>x.name.trim().toLowerCase()===n.name.trim().toLowerCase());if(i>=0)merged[i]=n;else merged.push(n)});
+      changes.incomes=merged;
+      rows.push('<div class="row"><span class="rl">Other money in</span><span class="rv num">'+esc(merged.length+' payment'+(merged.length===1?'':'s'))+'</span><span class="rs">'+esc(merged.map(o=>o.name+' '+money(o.amount)+' on the '+ordinal(o.day)+(o.until?', last '+dShort(o.until)+' '+o.until.slice(0,4):'')).join('; '))+'</span></div>');
+    }
     if(!rows.length){toast('Your settings already match the link');return}
     S.updateChanges=changes;
     document.querySelectorAll('dialog[open]').forEach(d=>d.close());
@@ -680,6 +688,44 @@ const APP_VERSION=43, APP_DATE='1 December 2026';
     try{await S.db.doc('config/main').set(Object.assign({},S.cfg,{outgoings:list}));$('dlg-out').close();toast('Outgoings saved')}catch(e){writeFailed(e)}
     btn.disabled=false;
   });
+
+  /* ---------- other money in ---------- */
+  function readIncs(){return [...document.querySelectorAll('#incs .inc')].map(r=>({name:r.querySelector('[data-k="name"]').value,amount:r.querySelector('[data-k="amount"]').value,day:r.querySelector('[data-k="day"]').value,until:r.querySelector('[data-k="until"]').value}))}
+  function drawIncs(rows){
+    $('incs').innerHTML=rows.map((r,i)=>'<div class="inc">'+
+      '<div class="field wide"><label for="in'+i+'">Who or what</label><input id="in'+i+'" data-k="name" type="text" maxlength="40" autocomplete="off" value="'+esc(r.name)+'"><span class="err" hidden></span></div>'+
+      '<div class="field"><label for="ia'+i+'">£ a month</label><input id="ia'+i+'" data-k="amount" type="text" inputmode="decimal" autocomplete="off" value="'+esc(r.amount)+'"><span class="err" hidden></span></div>'+
+      '<div class="field"><label for="id'+i+'">Day (1 to 28)</label><input id="id'+i+'" data-k="day" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="'+esc(r.day)+'"><span class="err" hidden></span></div>'+
+      '<div class="field"><label for="iu'+i+'">Last payment (if it ends)</label><input id="iu'+i+'" data-k="until" type="date" value="'+esc(r.until)+'"><span class="err" hidden></span></div>'+
+      '<button class="icon-btn" type="button" data-remove-inc="'+i+'" aria-label="Remove '+esc(r.name||'this payment')+'">'+X2+'</button></div>').join('');
+    $('inc-add').hidden=rows.length>=12;
+  }
+  $('inc-edit').addEventListener('click',()=>{
+    const l=(Array.isArray(S.cfg.incomes)?S.cfg.incomes:[]).map(x=>({name:x.name||'',amount:x.amount!=null?String(x.amount):'',day:x.day!=null?String(x.day):'',until:isYmd(x.until)?x.until:''}));
+    drawIncs(l.length?l:[{name:'',amount:'',day:'',until:''}]); $('dlg-inc').showModal();
+  });
+  $('inc-add').addEventListener('click',()=>{const r=readIncs();r.push({name:'',amount:'',day:'',until:''});drawIncs(r);const a=document.querySelectorAll('#incs [data-k="name"]');a[a.length-1].focus()});
+  $('incs').addEventListener('click',ev=>{const b=ev.target.closest('[data-remove-inc]');if(!b)return;const r=readIncs();r.splice(Number(b.dataset.removeInc),1);drawIncs(r.length?r:[{name:'',amount:'',day:'',until:''}])});
+  $('inc-form').addEventListener('submit',async ev=>{
+    ev.preventDefault(); if(!S.db)return;
+    let firstBad=null; const bad=(el,m)=>{markBad(el,m);if(!firstBad)firstBad=el}; const list=[];
+    document.querySelectorAll('#incs .inc').forEach(r=>{
+      const n=r.querySelector('[data-k="name"]'), a=r.querySelector('[data-k="amount"]'), d=r.querySelector('[data-k="day"]'), u=r.querySelector('[data-k="until"]');
+      [n,a,d,u].forEach(clearBad);
+      if(!n.value.trim()&&!a.value.trim()&&!d.value.trim()&&!u.value)return;
+      const v=parseMoney(a.value), day=Number(d.value.trim());
+      if(!n.value.trim())bad(n,'Missing information');
+      if(!a.value.trim())bad(a,'Missing information'); else if(v===null||v<=0||v>100000)bad(a,'Check this');
+      if(!d.value.trim())bad(d,'Missing information'); else if(!/^\d{1,2}$/.test(d.value.trim())||day<1||day>28)bad(d,'Check this: a day from 1 to 28');
+      if(u.value&&!isYmd(u.value))bad(u,'Check this');
+      if(n.value.trim()&&v>0&&v<=100000&&day>=1&&day<=28)list.push(Object.assign({name:n.value.trim().slice(0,40),amount:v,day:day},isYmd(u.value)?{until:u.value}:{}));
+    });
+    if(firstBad){firstBad.focus();return}
+    const btn=$('inc-save'); btn.disabled=true;
+    try{await S.db.doc('config/main').set(Object.assign({},S.cfg,{incomes:list}));$('dlg-inc').close();toast('Other money in saved')}catch(e){writeFailed(e)}
+    btn.disabled=false;
+  });
+  $('inc-edit').hidden=false;
 
   /* ---------- borrowed money ---------- */
   const monthLabel=k=>fmtDate(k+'-01',{month:'long',year:'numeric'});
