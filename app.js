@@ -19,7 +19,7 @@ function makeDb(fs){
 }
 
 /* Bump APP_VERSION and version.json together on every change to the app. */
-const APP_VERSION=44, APP_DATE='1 December 2026';
+const APP_VERSION=45, APP_DATE='1 December 2026';
 
 (function(){
   const $=id=>document.getElementById(id);
@@ -140,23 +140,22 @@ const APP_VERSION=44, APP_DATE='1 December 2026';
       if(parts(d).d===mpDay&&!pDate)pDate=d;
       if(weekday(d)===pipWd){if(!pipFirst)pipFirst=d;pipLast=d}
     }
-    $('h-income').textContent='Money in, '+dShort(cyc.start)+' to '+dShort(cyc.end);
+    $('ledger-dates').textContent=dShort(cyc.start)+' to '+dShort(cyc.end);
     const LP=landingPay(S.cfg,cyc,L), cashTotal=round2(LP.amount+cyc.pension+cyc.pip+cyc.other);
     $('income').innerHTML=
       '<div class="row"><span class="rl">MA Group pay</span><span class="rv num">'+esc(money(LP.amount))+'</span><span class="rs">'+esc(when(LP.date)+', for hours from '+dShort(LP.from)+' to '+dShort(LP.to)+'. '+(LP.actual?'The amount on your payslip.':LP.known?'Estimate from the hours logged then.':'No hours were logged for those dates.'))+'</span></div>'+
       '<div class="row"><span class="rl">Military pension</span><span class="rv num">'+esc(money(cyc.pension))+'</span><span class="rs">'+esc((pDate?when(pDate)+'. ':'')+(cyc.pensionActual?'The monthly amount you entered':'Estimate after tax on code '+String(S.cfg.mpCode||'').toUpperCase()))+'</span></div>'+
       '<div class="row"><span class="rl">PIP</span><span class="rv num">'+esc(money(cyc.pip))+'</span><span class="rs">'+esc(cyc.pipCount+' '+pipDayName+(cyc.pipCount===1?'':'s')+' at '+money(S.cfg.pipWeekly||0)+(pipFirst?', '+dShort(pipFirst)+(pipLast!==pipFirst?' to '+dShort(pipLast):''):''))+'</span></div>'+
       cyc.others.map(o=>'<div class="row"><span class="rl">'+esc(o.name)+'</span><span class="rv num">'+esc(money(o.amount))+'</span><span class="rs">'+esc(when(o.date)+(o.date!==o.due?' (due '+dShort(o.due)+', a weekend or bank holiday)':'')+'. '+(o.last?'The last payment.':'Every month on the '+ordinal(parts(o.due).d)+'.'))+'</span></div>').join('')+
-      '<div class="row total"><span class="rl">Total this cycle</span><span class="rv num">'+esc(money(cashTotal))+'</span></div>';
+      '<div class="row"><span class="rl"><b>Total in</b></span><span class="rv num"><b>'+esc(money(cashTotal))+'</b></span></div>';
 
     /* monthly outgoings against this cycle's income */
     const LN=loanPlan(S.cfg,L,today,S.entries), monthName=k=>fmtDate(k+'-01',{month:'long',year:'numeric'}), LO=loanOutIn(LN,cyc);
     const outs=(Array.isArray(S.cfg.outgoings)?S.cfg.outgoings:[]).filter(o=>o&&typeof o.name==='string'&&Number(o.amount)>0).concat(LO?[{name:'Borrowed money, '+monthName(LO.month)+' repayment',amount:LO.amount,loan:true}]:[]);
     const outTotal=round2(outs.reduce((t,o)=>t+Number(o.amount),0)), left=round2(cashTotal-outTotal);
-    $('out-rows').innerHTML=outs.length?outs.map(o=>'<div class="row"><span class="rl">'+esc(o.name)+'</span><span class="rv num">'+esc(money(Number(o.amount)))+'</span>'+(o.loan?'<span class="rs">'+(LO.paid?'Paid back.':'From the borrowed money below.')+'</span>':'')+'</div>').join('')+
-      '<div class="row"><span class="rl"><b>Total outgoings</b></span><span class="rv num"><b>'+esc(money(outTotal))+'</b></span></div>'+
-      '<div class="row total"><span class="rl">Left after outgoings</span><span class="rv num">'+esc(money(left))+'</span><span class="rs"><span class="pill '+(left>=0?'ok':'short')+'">'+(left>=0?'Covered':'Short by '+esc(money(-left)))+'</span> '+esc('Against the money that lands from '+dShort(cyc.start)+' to '+dShort(cyc.end)+'.')+'</span></div>'
-      :'<p class="empty">No outgoings yet. Choose Change to add the amounts that leave your account each month.</p>';
+    $('out-rows').innerHTML=(outs.length?outs.map(o=>'<div class="row"><span class="rl">'+esc(o.name)+'</span><span class="rv num">'+esc(money(Number(o.amount)))+'</span>'+(o.loan?'<span class="rs">'+(LO.paid?'Paid back.':'From the borrowed money below.')+'</span>':'')+'</div>').join(''):'<p class="empty">No outgoings yet. Choose Change to add the amounts that leave your account each month.</p>')+
+      '<div class="row"><span class="rl"><b>Total out</b></span><span class="rv num"><b>'+esc(money(outTotal))+'</b></span></div>';
+    $('ledger-left').innerHTML='<div class="row total"><span class="rl">Left over</span><span class="rv num'+(left<0?' owe':'')+'">'+esc((left<0?'−':'')+money(Math.abs(left)))+'</span><span class="rs"><span class="pill '+(left>=0?'ok':'short')+'">'+(left>=0?'Covered':'Short by '+esc(money(-left)))+'</span> '+esc('Money in less money out, '+dShort(cyc.start)+' to '+dShort(cyc.end)+'.')+'</span></div>';
     $('out-edit').hidden=!S.canWrite;
 
     /* borrowed money: a plain summary, then the repayments as a table */
@@ -702,6 +701,9 @@ const APP_VERSION=44, APP_DATE='1 December 2026';
   }
   $('inc-edit').addEventListener('click',()=>{
     const l=(Array.isArray(S.cfg.incomes)?S.cfg.incomes:[]).map(x=>({name:x.name||'',amount:x.amount!=null?String(x.amount):'',day:x.day!=null?String(x.day):'',until:isYmd(x.until)?x.until:''}));
+    const c=S.cfg; $('i-mp').value=c.mpActual?numBox(c.mpActual):''; $('i-mp-day').value=String(c.mpDay==null?22:c.mpDay);
+    $('i-pip').value=c.pipWeekly?numBox(c.pipWeekly):''; $('i-pip-day').value=String(c.pipDay==null?2:c.pipDay);
+    ['i-mp','i-mp-day','i-pip'].forEach(id=>clearBad($(id)));
     drawIncs(l.length?l:[{name:'',amount:'',day:'',until:''}]); $('dlg-inc').showModal();
   });
   $('inc-add').addEventListener('click',()=>{const r=readIncs();r.push({name:'',amount:'',day:'',until:''});drawIncs(r);const a=document.querySelectorAll('#incs [data-k="name"]');a[a.length-1].focus()});
@@ -720,9 +722,17 @@ const APP_VERSION=44, APP_DATE='1 December 2026';
       if(u.value&&!isYmd(u.value))bad(u,'Check this');
       if(n.value.trim()&&v>0&&v<=100000&&day>=1&&day<=28)list.push(Object.assign({name:n.value.trim().slice(0,40),amount:v,day:day},isYmd(u.value)?{until:u.value}:{}));
     });
+    const fixed={};
+    const mpEl=$('i-mp'), mpv=mpEl.value.trim(); clearBad(mpEl);
+    if(mpv){const v=parseMoney(mpv);if(v===null||v>100000)bad(mpEl,'Check this');else fixed.mpActual=v}else fixed.mpActual=null;
+    const mdEl=$('i-mp-day'), md=Number(mdEl.value.trim()); clearBad(mdEl);
+    if(!/^\d{1,2}$/.test(mdEl.value.trim())||md<1||md>28)bad(mdEl,mdEl.value.trim()?'Check this: a day from 1 to 28':'Missing information'); else fixed.mpDay=md;
+    const pEl=$('i-pip'), pv=pEl.value.trim(); clearBad(pEl);
+    if(pv){const v=parseMoney(pv);if(v===null||v>10000)bad(pEl,'Check this');else fixed.pipWeekly=v}else fixed.pipWeekly=0;
+    fixed.pipDay=Number($('i-pip-day').value);
     if(firstBad){firstBad.focus();return}
     const btn=$('inc-save'); btn.disabled=true;
-    try{await S.db.doc('config/main').set(Object.assign({},S.cfg,{incomes:list}));$('dlg-inc').close();toast('Other money in saved')}catch(e){writeFailed(e)}
+    try{await S.db.doc('config/main').set(Object.assign({},S.cfg,fixed,{incomes:list}));$('dlg-inc').close();toast('Money in saved')}catch(e){writeFailed(e)}
     btn.disabled=false;
   });
   $('inc-edit').hidden=false;
@@ -799,12 +809,8 @@ const APP_VERSION=44, APP_DATE='1 December 2026';
     $('s-ssp-day').value=c.sspDaily?numBox(c.sspDaily):'';
     $('s-ssp-from').value=isYmd(c.sspFrom)?c.sspFrom:'';
     showSspEnd();
-    $('s-mp-day').value=String(c.mpDay==null?22:c.mpDay);
     $('s-hol-left').value=c.holidayLeft==null?'':numBox(c.holidayLeft);
     $('s-mp-taxytd').value=c.mpTaxYtd==null?'':numBox(c.mpTaxYtd);
-    $('s-mp-actual').value=c.mpActual?numBox(c.mpActual):'';
-    $('s-pip').value=c.pipWeekly?numBox(c.pipWeekly):'';
-    $('s-pip-day').value=String(c.pipDay==null?2:c.pipDay);
     $('set-form').querySelectorAll('.field input').forEach(clearBad);
     $('s-save').hidden=!S.canWrite;
     $('s-version').textContent='Version '+APP_VERSION+', '+APP_DATE+'.';
@@ -837,12 +843,8 @@ const APP_VERSION=44, APP_DATE='1 December 2026';
     if(sd!==undefined){next.sspDaily=sd||0;
       if(next.sspDaily>0&&!isYmd(sfEl.value))bad(sfEl,'Missing information'); else next.sspFrom=next.sspDaily>0?sfEl.value:'';
       if(next.sspDaily>200)bad(sdEl,'Check this: the amount for one day');}
-    const mdEl=$('s-mp-day'), md=Number(mdEl.value.trim());
-    if(!/^\d{1,2}$/.test(mdEl.value.trim())||md<1||md>28)bad(mdEl,mdEl.value.trim()?'Check this: a day from 1 to 28':'Missing information'); else next.mpDay=md;
     const hlv=opt('s-hol-left'); if(hlv!==undefined){if(hlv!==S.cfg.holidayLeft)next.holidayAsOf=todayYmd();next.holidayLeft=hlv}
     const mty=opt('s-mp-taxytd'); if(mty!==undefined)next.mpTaxYtd=mty;
-    const act=opt('s-mp-actual'); next.mpActual=act===undefined?null:act;
-    next.pipWeekly=need('s-pip',100000); next.pipDay=Number($('s-pip-day').value);
     if(firstBad){firstBad.focus();return}
     if(next.salary!==S.cfg.salary||next.contractHours!==S.cfg.contractHours||some)next.salaryEstimated=false;
     const btn=$('s-save'); btn.disabled=true;

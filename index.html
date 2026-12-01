@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?i=2">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="styles.css?v=32">
+<link rel="stylesheet" href="styles.css?v=33">
 </head>
 <body>
 <div id="toast" role="status" aria-live="polite" hidden></div>
@@ -98,15 +98,14 @@
     <p class="hint" id="run-note"></p>
   </section>
 
-    <section class="panel" data-panel="income" data-title="Money in" aria-labelledby="h-income">
-        <div class="sec-head phead"><h2 id="h-income">Money landing this cycle</h2><button class="link" type="button" id="inc-edit">Other money in</button></div>
+    <section class="panel ledger" data-panel="income" data-title="Ledger" aria-labelledby="h-income">
+        <div class="sec-head phead"><h2 id="h-income">Ledger</h2><span id="ledger-dates"></span></div>
+        <div class="lhead"><h3>Money in</h3><button class="link" type="button" id="inc-edit">Change</button></div>
         <div class="rows" id="income"></div>
-        <p class="hint">PIP is not taxed. These are estimates: the payslip is the final word.</p>
-      </section>
-
-    <section class="panel" data-panel="out" data-title="Monthly outgoings" aria-labelledby="h-out">
-        <div class="sec-head phead"><h2 id="h-out">Monthly outgoings</h2><button class="link" type="button" id="out-edit">Change</button></div>
+        <div class="lhead"><h3>Money out</h3><button class="link" type="button" id="out-edit">Change</button></div>
         <div class="rows" id="out-rows"></div>
+        <div class="rows" id="ledger-left"></div>
+        <p class="hint">Money in counts what lands in your account in these dates. PIP and other money in are not taxed. These are estimates: the payslip is the final word.</p>
       </section>
 
     <section class="panel" data-panel="loan" data-title="Borrowed money" aria-labelledby="h-loan">
@@ -197,8 +196,20 @@
 
 <dialog id="dlg-inc" aria-labelledby="dlg-inc-title">
   <form class="sheet" id="inc-form" novalidate>
-    <div class="sheet-head"><h2 id="dlg-inc-title">Other money in</h2><button class="ghost" type="button" data-close>Close</button></div>
-    <p>Regular monthly payments into your account, such as from family. They are not taxed here. One due on a weekend or bank holiday is counted on the next working day.</p>
+    <div class="sheet-head"><h2 id="dlg-inc-title">Money in</h2><button class="ghost" type="button" data-close>Close</button></div>
+    <h3>Military pension</h3>
+    <div class="form">
+      <div class="field"><label for="i-mp">Amount that arrives each month (£)</label><input id="i-mp" type="text" inputmode="decimal" autocomplete="off"><span class="err" hidden></span></div>
+      <div class="field"><label for="i-mp-day">Paid on day (1 to 28)</label><input id="i-mp-day" type="text" inputmode="numeric" maxlength="2" autocomplete="off"><span class="err" hidden></span></div>
+    </div>
+    <p>Leave the amount empty to estimate it from the pension and tax code in Settings.</p>
+    <h3>PIP</h3>
+    <div class="form">
+      <div class="field"><label for="i-pip">Amount each week (£)</label><input id="i-pip" type="text" inputmode="decimal" autocomplete="off"><span class="err" hidden></span></div>
+      <div class="field"><label for="i-pip-day">Paid on</label><select id="i-pip-day"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option></select><span class="err" hidden></span></div>
+    </div>
+    <h3>Other money in</h3>
+    <p>Regular monthly payments, such as from family. One due on a weekend or bank holiday is counted on the next working day.</p>
     <div class="incs" id="incs"></div>
     <button class="chip add-shift" type="button" id="inc-add">Add a payment</button>
     <div class="actions"><button class="primary" type="submit" id="inc-save">Save</button></div>
@@ -250,19 +261,12 @@
       <div class="field"><label for="s-ytd-tax">Tax paid to date (£)</label><input id="s-ytd-tax" type="text" inputmode="decimal" autocomplete="off"><span class="err" hidden></span></div>
     </div>
 
-    <h3>Military pension</h3>
+    <h3>Military pension tax</h3>
+    <p>For the tax-year forecast. What arrives each month, and PIP, are set in the ledger’s Money in.</p>
     <div class="form">
       <div class="field"><label for="s-mp-gross">Pension a year, before tax (£)</label><input id="s-mp-gross" type="text" inputmode="decimal" autocomplete="off"><span class="err" hidden></span></div>
       <div class="field"><label for="s-mp-code">Pension tax code</label><input id="s-mp-code" type="text" autocapitalize="characters" autocomplete="off"><span class="err" hidden></span></div>
-      <div class="field"><label for="s-mp-day">Paid on day of the month</label><input id="s-mp-day" type="text" inputmode="numeric" autocomplete="off"><span class="err" hidden></span></div>
       <div class="field"><label for="s-mp-taxytd">Pension tax paid so far this tax year, including the latest payment (£)</label><input id="s-mp-taxytd" type="text" inputmode="decimal" autocomplete="off"><span class="err" hidden></span></div>
-      <div class="field"><label for="s-mp-actual">Amount that arrives each month, once you know it (£)</label><input id="s-mp-actual" type="text" inputmode="decimal" autocomplete="off"><span class="err" hidden></span></div>
-    </div>
-
-    <h3>PIP</h3>
-    <div class="form">
-      <div class="field"><label for="s-pip">Amount each week (£)</label><input id="s-pip" type="text" inputmode="decimal" autocomplete="off"><span class="err" hidden></span></div>
-      <div class="field"><label for="s-pip-day">Paid on</label><select id="s-pip-day"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option></select></div>
     </div>
 
     <div class="actions"><button class="primary" type="submit" id="s-save">Save settings</button></div>
@@ -286,7 +290,7 @@
   </form>
 </dialog>
 <script src="config.js?v=1"></script>
-<script src="calc.js?v=25"></script>
-<script type="module" src="app.js?v=44"></script>
+<script src="calc.js?v=26"></script>
+<script type="module" src="app.js?v=45"></script>
 </body>
 </html>

@@ -429,3 +429,10 @@ body.reordering .panel:not(.lifted){animation:jiggle .28s ease-in-out infinite a
 .inc .field.wide{grid-column:1/-2}
 .inc .icon-btn{grid-column:3;grid-row:1;margin-top:27px}
 .inc .field:nth-child(4){grid-column:1/-2}
+/* 1 December 2026: one ledger, money in, money out and left over */
+.ledger .lhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 2px}
+.ledger .lhead:first-of-type{margin-top:4px}
+.ledger .lhead h3{font:600 13px/1.3 var(--text);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.ledger .lhead .link{min-height:44px}
+#ledger-left{margin-top:6px}
+.ledger .rv.owe{color:var(--bad)}
