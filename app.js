@@ -19,7 +19,7 @@ function makeDb(fs){
 }
 
 /* Bump APP_VERSION and version.json together on every change to the app. */
-const APP_VERSION=45, APP_DATE='1 December 2026';
+const APP_VERSION=46, APP_DATE='24 December 2026';
 
 (function(){
   const $=id=>document.getElementById(id);
@@ -96,9 +96,9 @@ const APP_VERSION=45, APP_DATE='1 December 2026';
     const payOn=fmtDate(workingDayOnOrBefore(cyc.pay),{day:'numeric',month:'long'});
     $('hero-eyebrow').textContent=isCur?'Take-home for '+payOn+', so far':isFut?'Take-home for '+payOn+' '+cyc.pay.slice(0,4)+', estimated':cyc.pay<today?'Take-home paid '+payOn:'Take-home for '+payOn;
     $('hero-amount').textContent=money(V.net);
-    $('hero-sub').textContent=isFut&&ready?'An estimate: '+fmtH(V.mins)+(cyc.planAhead?', from your planned hours and '+(S.cfg.target||0)+' hours a week on other days':' at '+(S.cfg.target||0)+' hours a week')+(cyc.holBooked?', with '+cyc.holBooked+' holiday day'+(cyc.holBooked===1?'':'s'):'')+'. Paid around '+dLong(workingDayOnOrBefore(cyc.pay))+'.':!ready?'Loading your hours.':
-      (cyc.mins?fmtH(cyc.mins)+' at '+money(L.rate)+' an hour. ':'No hours logged yet. ')+(cyc.sspDays?'Sick pay for '+cyc.sspDays+(cyc.sspDays===1?' day. ':' days. '):'')+(cyc.holDays?'Holiday and bank holiday pay for '+cyc.holDays+(cyc.holDays===1?' day. ':' days. '):'')+'Paid around '+dLong(workingDayOnOrBefore(cyc.pay))+'.';
-    let split=(V.ssp>0||V.holPay>0?stat('Hours',money(V.hoursPay))+(V.ssp>0?stat('Sick pay',money(V.ssp)):'')+(V.holPay>0?stat('Holiday pay',money(V.holPay)):''):'')+stat('Before tax',money(V.gross))+
+    $('hero-sub').textContent=isFut&&ready?'An estimate: '+fmtH(V.mins)+(cyc.planAhead?', from your planned hours and '+(S.cfg.target||0)+' hours a week on other days':' at '+(S.cfg.target||0)+' hours a week')+(cyc.paidOff&&cyc.paidOff.days?', with '+fmtDate(cyc.paidOff.ym+'-01',{month:'long'})+'’s '+cyc.paidOff.days+' day'+(cyc.paidOff.days===1?'':'s')+' of holiday and bank holiday pay':'')+'. Paid around '+dLong(workingDayOnOrBefore(cyc.pay))+'.':!ready?'Loading your hours.':
+      (cyc.mins?fmtH(cyc.mins)+' at '+money(L.rate)+' an hour. ':'No hours logged yet. ')+(cyc.sspDays?'Sick pay for '+cyc.sspDays+(cyc.sspDays===1?' day. ':' days. '):'')+(cyc.paidOff&&cyc.paidOff.days?'Holiday and bank holiday pay for '+fmtDate(cyc.paidOff.ym+'-01',{month:'long'})+' ('+cyc.paidOff.days+(cyc.paidOff.days===1?' day). ':' days). '):'')+'Paid around '+dLong(workingDayOnOrBefore(cyc.pay))+'.';
+    let split=(V.ssp>0||V.holPay>0?stat('Hours',money(V.hoursPay))+(V.ssp>0?stat('Sick pay',money(V.ssp)):'')+(V.holPay>0?stat(cyc.paidOff&&cyc.paidOff.days?'Holiday pay':'Salary',money(V.holPay)):''):'')+stat('Before tax',money(V.gross))+
       (V.tax<0?stat('Tax refund',money(-V.tax)):stat('Income tax',money(V.tax)))+
       stat('National Insurance',money(V.ni));
     if(V.pens>0)split+=stat('Workplace pension',money(V.pens));
@@ -250,8 +250,8 @@ const APP_VERSION=45, APP_DATE='1 December 2026';
       for(let d=from;d<=to;d=addDays(d,1)){
         const x=dm.get(d), mins=x?x.mins:0, hol=!!(x&&x.holiday), sick=!mins&&L.sspSet.has(d), pl=!mins&&!hol?planOf.get(d):null, wd=weekday(d)>=1&&weekday(d)<=5;
         const paidOff=hol||!mins&&L.holSet.has(d);
-        if(d<=today){anyPast=true;wMins+=mins;wGross+=mins/60*L.rate+(sick?sspD:0)+(paidOff?dRate:0)}
-        else{anyFuture=true;if(mins){wMins+=mins;wGross+=mins/60*L.rate}else if(paidOff)wEst+=dRate;else if(pl)wEst+=pl.mins/60*L.rate;else if(wd&&!L.holSet.has(d))wEst+=aimDay/60*L.rate}
+        if(d<=today){anyPast=true;wMins+=mins;wGross+=mins/60*L.rate+(sick?sspD:0)}
+        else{anyFuture=true;if(mins){wMins+=mins;wGross+=mins/60*L.rate}else if(paidOff){}else if(pl)wEst+=pl.mins/60*L.rate;else if(wd&&!L.holSet.has(d))wEst+=aimDay/60*L.rate}
       }
       for(let k=0;k<5;k++){
         const d=addDays(mon,k);
@@ -268,6 +268,13 @@ const APP_VERSION=45, APP_DATE='1 December 2026';
       totMins+=wMins; totNet+=net; totEst+=est;
       const sumLabel='Week of '+dShort(from)+': '+(future?'about '+money(est)+' take-home if you keep to plan':money(net)+' take-home, '+fmtH(wMins)+' worked'+(anyFuture&&wEst>0?', about '+money(est)+' by the end of the week':''));
       cal+='<div class="cal-sumcell'+(future?' est':'')+'" role="note" aria-label="'+esc(sumLabel)+'"><span class="cs-m num">'+esc((future?'\u2248':'')+moneyShort(future?est:net))+'</span><span class="cs-h num">'+esc(future?'est.':(fmtCompact(wMins)||'0h'))+'</span></div>';
+    }
+    /* The pay month's holiday and bank holiday pay (salary less unpaid days), paid with this cycle's pay day. */
+    const PO=cyc.paidOff;
+    if(PO&&PO.amount>0){
+      const mName=fmtDate(PO.ym+'-01',{month:'long'}), poNet=PO.amount*ratio, poLabel=(PO.days?'Holiday and bank holiday pay, '+mName:'Rest of '+mName+'\u2019s salary');
+      cal+='<div class="cal-total cal-po"><span>'+esc(poLabel)+(PO.days?' <small>'+esc(PO.days+' day'+(PO.days===1?'':'s')+' off, paid on '+dShort(workingDayOnOrBefore(cyc.pay)))+'</small>':'')+'</span></div><div class="cal-sumcell'+(isFut?' est':'')+'" role="note" aria-label="'+esc(poLabel+': about '+money(poNet)+' take-home')+'"><span class="cs-m num">'+esc((isFut?'\u2248':'')+moneyShort(poNet))+'</span><span class="cs-h num">'+esc(isFut?'est.':PO.days?PO.days+(PO.days===1?' day':' days'):'')+'</span></div>';
+      totNet+=poNet; totEst+=poNet;
     }
     cal+=isFut?'<div class="cal-total"><span>Estimated total</span></div><div class="cal-sumcell tot est" role="note" aria-label="'+esc('Estimated total for this cycle: about '+money(totEst)+' take-home.')+'"><span class="cs-m num">'+esc('\u2248'+moneyShort(totEst))+'</span><span class="cs-h num">est.</span></div>'
       :'<div class="cal-total"><span>Total so far</span></div><div class="cal-sumcell tot" role="note" aria-label="'+esc('Total so far: '+money(totNet)+' take-home, '+fmtH(totMins)+' worked. About '+money(totEst)+' by '+dShort(cyc.end)+'.')+'"><span class="cs-m num">'+esc(moneyShort(totNet))+'</span><span class="cs-h num">'+esc(fmtCompact(totMins)||'0h')+'</span></div>';

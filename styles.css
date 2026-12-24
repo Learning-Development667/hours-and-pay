@@ -436,3 +436,5 @@ body.reordering .panel:not(.lifted){animation:jiggle .28s ease-in-out infinite a
 .ledger .lhead .link{min-height:44px}
 #ledger-left{margin-top:6px}
 .ledger .rv.owe{color:var(--bad)}
+.cal-po span{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:2px}
+.cal-po small{font-size:12px;font-weight:500;color:var(--muted)}

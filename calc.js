@@ -88,6 +88,17 @@ function pensionNet(cfg){
 }
 function countWeekday(start,end,wd){let n=0;for(let d=start;d<=end;d=addDays(d,1))if(weekday(d)===wd)n++;return n}
 
+/* Salary for a month's paid days off, as MA Group's payroll works it (checked against the November and
+   December 2026 payslips; Mark, 24 December 2026): the month's salary (a year / 12) is paid on that month's 25th,
+   less a day's rate for every weekday that is neither holiday nor a bank holiday ("unpaid sickness"); hours and
+   sick pay are paid on top. So holiday and bank holiday pay arrive with the pay day of the month the days fall in,
+   in full, even for days later in that month. Never below 0. */
+function monthPaidOff(cfg,ym,holDates){
+  const y=Number(ym.slice(0,4)), m=Number(ym.slice(5,7))-1; let W=0, bh=0, h=0;
+  for(let d=ymd(y,m,1);d.slice(0,7)===ym;d=addDays(d,1)){const wd=weekday(d);if(wd<1||wd>5)continue;W++;if(BANK_HOLIDAYS.indexOf(d)>=0)bh++;else if(holDates&&holDates.has(d))h++}
+  const amount=cfg.salary>0?Math.max(0,round2(cfg.salary/12-(W-bh-h)*dayRate(cfg))):0;
+  return {ym:ym,days:bh+h,bh:bh,hol:h,amount:amount};
+}
 /* Days the weekly aim is worked on: Monday to Friday (Mark never works weekends), not holiday or bank holiday
    (both in holSet) and not a day with planned hours. The aim is spread evenly over them: aim / 5 a day. */
 function aimDays(from,to,holSet,plans){
@@ -98,11 +109,11 @@ function aimDays(from,to,holSet,plans){
 /* `ahead`: how many cycles after the current one to include, for planning (rows marked future, with an estimate). */
 function buildLedger(entries,cfg,today,plans,ahead){
   const rate=hourlyRate(cfg), code=parseCode(cfg.maTaxCode), cur=cycleOf(today);
-  const byCycle=new Map(), worked=new Set(), holSet=new Set(); let first=cur.start,last=cur.start;
+  const byCycle=new Map(), worked=new Set(), holSet=new Set(), holDates=new Set(); let first=cur.start,last=cur.start;
   if(cfg.sspDaily>0&&isYmd(cfg.sspFrom)&&cfg.sspFrom<=today){const k=cycleOf(cfg.sspFrom).start;if(k<first)first=k}
   for(const e of entries){
     if(e.mins>0)worked.add(e.date);
-    if(e.holiday)holSet.add(e.date);
+    if(e.holiday){holSet.add(e.date);holDates.add(e.date)}
     const k=cycleOf(e.date).start;
     byCycle.set(k,(byCycle.get(k)||0)+e.mins);
     if(k<first)first=k; if(k>last)last=k;
@@ -131,10 +142,10 @@ function buildLedger(entries,cfg,today,plans,ahead){
     let sspDays=0;
     for(let d=c.start;d<=c.end;d=addDays(d,1))if(sspSet.has(d))sspDays++;
     const ssp=round2(sspDays*(cfg.sspDaily||0));
-    let holPast=0, holAll=0, holAhead=0;
-    for(let d=c.start;d<=c.end;d=addDays(d,1))if(holSet.has(d)){holAll++;if(d<=today)holPast++;else holAhead++}
-    const pay=payFor(mins,rate,cfg,code,base,m,ssp,round2(holPast*dr));
-    const row=Object.assign({start:c.start,end:c.end,pay:c.pay,ty:ty,sspDays:sspDays,holDays:holPast,holBooked:holAll},pay);
+    /* Holiday and bank holiday pay: the pay month's paid days off (monthPaidOff), not this cycle's dates. */
+    const off=monthPaidOff(cfg,c.pay.slice(0,7),holDates);
+    const pay=payFor(mins,rate,cfg,code,base,m,ssp,off.amount);
+    const row=Object.assign({start:c.start,end:c.end,pay:c.pay,ty:ty,sspDays:sspDays,holDays:off.days,holBooked:off.days,paidOff:off},pay);
     if(c.start===cur.start&&target>0){
       const left=Math.max(0,daysBetween(today,c.end));
       row.daysLeft=left;
@@ -142,14 +153,14 @@ function buildLedger(entries,cfg,today,plans,ahead){
       let planMins=0, planDays=0;
       for(const p of plans||[])if(p.date>today&&p.date<=c.end&&!holSet.has(p.date)){planMins+=p.mins;planDays++}
       row.planAhead=planMins;
-      row.projected=payFor(Math.round(mins+planMins+target*60/5*aimDays(addDays(today,1),c.end,holSet,plans)),rate,cfg,code,base,m,ssp,round2(holAll*dr));
+      row.projected=payFor(Math.round(mins+planMins+target*60/5*aimDays(addDays(today,1),c.end,holSet,plans)),rate,cfg,code,base,m,ssp,off.amount);
     }
     if(c.start>cur.start){
       /* A cycle still to come: planned hours where planned, holiday where booked, the weekly aim on other days. */
       const days=daysBetween(c.start,c.end)+1; let planMins=0, planDays=0;
       for(const p of plans||[])if(p.date>=c.start&&p.date<=c.end&&!holSet.has(p.date)){planMins+=p.mins;planDays++}
       row.future=true; row.planAhead=planMins; row.daysLeft=days;
-      row.projected=payFor(Math.round(mins+planMins+target*60/5*aimDays(c.start,c.end,holSet,plans)),rate,cfg,code,base,m,0,round2(holAll*dr));
+      row.projected=payFor(Math.round(mins+planMins+target*60/5*aimDays(c.start,c.end,holSet,plans)),rate,cfg,code,base,m,0,off.amount);
     }
     if(base){chain.cum=pay.cumAfter;chain.paid=pay.paidAfter}
     row.pension=pn.net; row.pensionActual=pn.actual;
@@ -159,7 +170,7 @@ function buildLedger(entries,cfg,today,plans,ahead){
     row.total=round2(row.net+row.pension+row.pip+row.other);
     cycles.push(row);
   }
-  return {cycles:cycles,current:cur,rate:rate,codeOk:!!code,stale:stale,worked:worked,sspSet:sspSet,holSet:holSet,dayRate:dr};
+  return {cycles:cycles,current:cur,rate:rate,codeOk:!!code,stale:stale,worked:worked,sspSet:sspSet,holSet:holSet,holDates:holDates,dayRate:dr};
 }
 /* Borrowed money (config/main.loan: amount, months, first 'YYYY-MM', paid {'YYYY-MM': amount}).
    What is left is shared equally over the months not yet paid. Each month's repayment comes out of the
@@ -268,8 +279,7 @@ function yearForecast(entries,cfg,today){
   }
   for(let cy=cycleOf(addDays(L.current.end,1));cy.pay<=end;cy=cycleOf(addDays(cy.end,1))){
     if(taxMonthOf(cy.pay)<=fromMonth)continue;
-    let hd=0; for(let d=cy.start;d<=cy.end;d=addDays(d,1))if(L.holSet.has(d))hd++;
-    const p=payFor(Math.round(target*60/5*aimDays(cy.start,cy.end,L.holSet,[])),rate,cfg,code,null,taxMonthOf(cy.pay),0,round2(hd*L.dayRate));
+    const p=payFor(Math.round(target*60/5*aimDays(cy.start,cy.end,L.holSet,[])),rate,cfg,code,null,taxMonthOf(cy.pay),0,monthPaidOff(cfg,cy.pay.slice(0,7),L.holDates).amount);
     add(cy.pay,p.gross,Math.max(0,p.tax));
   }
   const mpGross=round2(cfg.mpGross||0), monthly=mpGross/12, mpDay=Math.min(28,Math.max(1,Math.round(Number(cfg.mpDay))||22));
