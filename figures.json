@@ -1,15 +1,15 @@
 {
-  "stamp": "2026-11-24a",
-  "note": "November payslip: £1,811.25 take-home",
+  "stamp": "2026-12-24a",
+  "note": "December payslip: £3,301.50 take-home",
   "settings": {
     "salary": 60400,
     "contractHours": 37.5,
     "target": 15,
     "maTaxCode": "344L M1",
     "pensionPct": 4,
-    "ytdDate": "2026-11-25",
-    "ytdTaxable": 33737.18,
-    "ytdTax": 6767.04,
+    "ytdDate": "2026-12-25",
+    "ytdTaxable": 38996.8,
+    "ytdTax": 8127.5,
     "mpGross": 16500.48,
     "mpCode": "BR",
     "mpActual": 1100.04,
@@ -67,6 +67,7 @@
   "netPaid": {
     "2026-09": 3496.17,
     "2026-10": 886.16,
-    "2026-11": 1811.25
+    "2026-11": 1811.25,
+    "2026-12": 3301.5
   }
 }
